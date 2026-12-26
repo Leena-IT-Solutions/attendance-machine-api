@@ -204,4 +204,41 @@ class FaceRecognitionTest extends TestCase
                    $request['p_time'] === '09:00:00';
         });
     }
+
+    public function test_employee_face_only_patch_updates_photo_and_signature_atomically()
+    {
+        $user = User::factory()->create();
+        $oldEmbedding = array_fill(0, 512, 0.1);
+        $newEmbedding = array_fill(0, 512, 0.45);
+
+        $employee = Employee::create([
+            'user_id' => $user->id,
+            'name' => 'Sandeep Rathod',
+            'code' => 'SV002',
+            'face_signature' => ['straight' => $oldEmbedding],
+        ]);
+
+        Http::fake([
+            '*/embeddings' => Http::response([
+                'embedding' => $newEmbedding,
+            ], 200),
+        ]);
+
+        $photoBase64 = 'data:image/jpeg;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+        $response = $this->actingAs($user)
+            ->patchJson("/api/employees/{$employee->id}", [
+                'photo_base64' => $photoBase64,
+            ]);
+
+        $response->assertStatus(200);
+        $response->assertJsonPath('employee.name', 'Sandeep Rathod');
+        $response->assertJsonPath('employee.code', 'SV002');
+        $this->assertNotNull($response->json('employee.photo_url'));
+
+        $employee->refresh();
+        $this->assertEquals($newEmbedding, $employee->face_signature['straight']);
+        $this->assertNotNull($employee->photo);
+        Storage::disk('public')->assertExists($employee->photo);
+    }
 }

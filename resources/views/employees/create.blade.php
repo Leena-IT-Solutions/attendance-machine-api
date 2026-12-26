@@ -45,7 +45,7 @@
                             Camera
                         </button>
                     </div>
-                    <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400 mt-4">Profile Photo</p>
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400 mt-4">Biometric Face Photo</p>
                     @error('photo')<p class="text-rose-500 text-xs mt-1 italic">{{ $message }}</p>@enderror
 
                     <!-- Camera modal -->

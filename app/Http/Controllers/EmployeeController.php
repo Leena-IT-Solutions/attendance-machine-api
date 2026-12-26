@@ -34,7 +34,20 @@ class EmployeeController extends Controller
         ]);
 
         if ($request->hasFile('photo')) {
-            $validated['photo'] = $request->file('photo')->store('photos', 'public');
+            $file = $request->file('photo');
+            $base64Image = base64_encode(file_get_contents($file->getRealPath()));
+
+            try {
+                $faceService = app(\App\Services\FaceRecognitionService::class);
+                $embedding = $faceService->extractEmbedding($base64Image);
+                $validated['face_signature'] = ['straight' => $embedding];
+            } catch (\Exception $e) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['photo' => 'Face verification failed: ' . $e->getMessage()]);
+            }
+
+            $validated['photo'] = $file->store('photos', 'public');
         }
 
         auth()->user()->employees()->create($validated);
@@ -65,10 +78,23 @@ class EmployeeController extends Controller
         ]);
 
         if ($request->hasFile('photo')) {
+            $file = $request->file('photo');
+            $base64Image = base64_encode(file_get_contents($file->getRealPath()));
+
+            try {
+                $faceService = app(\App\Services\FaceRecognitionService::class);
+                $embedding = $faceService->extractEmbedding($base64Image);
+                $validated['face_signature'] = ['straight' => $embedding];
+            } catch (\Exception $e) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['photo' => 'Face verification failed: ' . $e->getMessage()]);
+            }
+
             if ($employee->photo) {
                 \Storage::disk('public')->delete($employee->photo);
             }
-            $validated['photo'] = $request->file('photo')->store('photos', 'public');
+            $validated['photo'] = $file->store('photos', 'public');
         }
 
         $employee->update($validated);
