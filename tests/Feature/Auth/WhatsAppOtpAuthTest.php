@@ -214,4 +214,53 @@ class WhatsAppOtpAuthTest extends TestCase
                 && ($request['to'] ?? null) === '919664588677';
         });
     }
+
+    public function test_forgot_password_resets_password_via_whatsapp_otp_and_logs_in(): void
+    {
+        config([
+            'services.whatsapp.phone_number_id' => '1235536072981098',
+            'services.whatsapp.access_token' => 'test-meta-token',
+            'services.whatsapp.api_version' => 'v21.0',
+            'services.whatsapp.otp_template_name' => 'otp_turf_booking',
+            'services.whatsapp.otp_template_lang' => 'en',
+        ]);
+
+        $user = User::factory()->create([
+            'phone' => '9664588677',
+            'password' => Hash::make('old-password-123'),
+        ]);
+
+        $capturedOtp = null;
+        Http::fake(function ($request) use (&$capturedOtp) {
+            $capturedOtp = $request['template']['components'][0]['parameters'][0]['text'] ?? null;
+            return Http::response(['messages' => [['id' => 'wamid.reset']]], 200);
+        });
+
+        // 1. Send Forgot Password OTP
+        $sendRes = $this->postJson('/api/auth/forgot-password/send-otp', [
+            'phone' => '9664588677',
+        ]);
+        $sendRes->assertOk()->assertJson(['otp_sent' => true, 'phone' => '9664588677']);
+        $this->assertNotNull($capturedOtp);
+
+        // 2. Verify OTP
+        $verifyRes = $this->postJson('/api/auth/verify-otp', [
+            'phone' => '9664588677',
+            'otp' => $capturedOtp,
+        ]);
+        $verifyRes->assertOk();
+
+        // 3. Reset password & receive Sanctum login token
+        $resetRes = $this->postJson('/api/auth/forgot-password/reset', [
+            'phone' => '9664588677',
+            'verification_token' => $verifyRes->json('verification_token'),
+            'password' => 'brandNewPassword99',
+            'device_name' => 'mobile_app',
+        ]);
+
+        $resetRes->assertOk()->assertJsonStructure(['token', 'user']);
+
+        $user->refresh();
+        $this->assertTrue(Hash::check('brandNewPassword99', $user->password));
+    }
 }

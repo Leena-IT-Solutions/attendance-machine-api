@@ -172,4 +172,67 @@ class MobileAuthController extends Controller
             'redirect' => route('dashboard', absolute: false),
         ]);
     }
+
+    public function sendForgotPasswordOtp(Request $request, WhatsAppOtpService $otpService): JsonResponse
+    {
+        $request->validate([
+            'phone' => ['required', 'string'],
+            'resend' => ['nullable', 'boolean'],
+        ]);
+
+        $phone = $otpService->normalizeIndianMobile($request->input('phone'));
+        $user = $otpService->findUserByMobile($phone);
+
+        if (! $user) {
+            throw ValidationException::withMessages([
+                'phone' => ['No account found with this mobile number.'],
+            ]);
+        }
+
+        $otpMeta = $otpService->sendOtp($phone, $request->boolean('resend', false));
+
+        return response()->json(array_merge([
+            'otp_sent' => true,
+            'phone' => $phone,
+        ], $otpMeta));
+    }
+
+    public function resetPasswordWithOtp(Request $request, WhatsAppOtpService $otpService): JsonResponse
+    {
+        $request->validate([
+            'phone' => ['required', 'string'],
+            'verification_token' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8'],
+        ]);
+
+        $phone = $otpService->normalizeIndianMobile($request->input('phone'));
+        $user = $otpService->findUserByMobile($phone);
+
+        if (! $user) {
+            throw ValidationException::withMessages([
+                'phone' => ['No account found with this mobile number.'],
+            ]);
+        }
+
+        $otpService->consumeVerificationToken($phone, $request->input('verification_token'));
+
+        $user->update([
+            'password' => Hash::make($request->input('password')),
+        ]);
+
+        $role = strtolower(trim($user->role ?? ''));
+        if (empty($role) || in_array($role, ['client', 'company'], true)) {
+            $user->update(['role' => 'user']);
+        } elseif ($role === 'super_admin') {
+            $user->update(['role' => 'admin']);
+        }
+
+        Auth::login($user, true);
+        $request->session()->regenerate();
+
+        return response()->json([
+            'success' => true,
+            'redirect' => route('dashboard', absolute: false),
+        ]);
+    }
 }

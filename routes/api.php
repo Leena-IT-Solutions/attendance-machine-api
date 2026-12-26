@@ -18,6 +18,8 @@ Route::prefix('auth')->group(function () {
     Route::post('/send-otp', [AuthController::class, 'sendOtp'])->middleware('throttle:6,1');
     Route::post('/verify-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:12,1');
     Route::post('/complete-registration', [AuthController::class, 'completeMobileRegistration'])->middleware('throttle:10,1');
+    Route::post('/forgot-password/send-otp', [AuthController::class, 'sendForgotPasswordOtp'])->middleware('throttle:6,1');
+    Route::post('/forgot-password/reset', [AuthController::class, 'resetPasswordWithOtp'])->middleware('throttle:10,1');
 });
 
 // Protected routes

@@ -124,6 +124,63 @@ class AuthController extends Controller
         ]);
     }
 
+    public function sendForgotPasswordOtp(Request $request, WhatsAppOtpService $otpService)
+    {
+        $request->validate([
+            'phone' => 'required|string',
+            'resend' => 'nullable|boolean',
+        ]);
+
+        $phone = $otpService->normalizeIndianMobile($request->input('phone'));
+        $user = $otpService->findUserByMobile($phone);
+
+        if (! $user) {
+            throw ValidationException::withMessages([
+                'phone' => ['No account found with this mobile number.'],
+            ]);
+        }
+
+        $otpMeta = $otpService->sendOtp($phone, $request->boolean('resend', false));
+
+        return response()->json(array_merge([
+            'otp_sent' => true,
+            'phone' => $phone,
+        ], $otpMeta));
+    }
+
+    public function resetPasswordWithOtp(Request $request, WhatsAppOtpService $otpService)
+    {
+        $request->validate([
+            'phone' => 'required|string',
+            'verification_token' => 'required|string',
+            'password' => 'required|string|min:8',
+            'device_name' => 'required|string',
+        ]);
+
+        $phone = $otpService->normalizeIndianMobile($request->input('phone'));
+        $user = $otpService->findUserByMobile($phone);
+
+        if (! $user) {
+            throw ValidationException::withMessages([
+                'phone' => ['No account found with this mobile number.'],
+            ]);
+        }
+
+        $otpService->consumeVerificationToken($phone, $request->input('verification_token'));
+
+        $user->update([
+            'password' => Hash::make($request->input('password')),
+        ]);
+
+        $token = $user->createToken($request->input('device_name'))->plainTextToken;
+
+        return response()->json([
+            'message' => 'Password updated successfully.',
+            'token' => $token,
+            'user' => $user,
+        ]);
+    }
+
     public function register(Request $request)
     {
         $request->validate([

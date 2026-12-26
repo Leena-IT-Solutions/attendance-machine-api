@@ -30,6 +30,8 @@ Route::middleware('guest')->group(function () {
         Route::post('verify-otp', [MobileAuthController::class, 'verifyOtp'])->middleware('throttle:12,1')->name('auth.mobile.verify-otp');
         Route::post('login', [MobileAuthController::class, 'loginWithMobile'])->middleware('throttle:10,1')->name('auth.mobile.login');
         Route::post('register', [MobileAuthController::class, 'completeRegistration'])->middleware('throttle:10,1')->name('auth.mobile.register');
+        Route::post('forgot-password/send-otp', [MobileAuthController::class, 'sendForgotPasswordOtp'])->middleware('throttle:6,1')->name('auth.mobile.forgot.send-otp');
+        Route::post('forgot-password/reset', [MobileAuthController::class, 'resetPasswordWithOtp'])->middleware('throttle:10,1')->name('auth.mobile.forgot.reset');
     });
 
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])

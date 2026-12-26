@@ -1,3 +1,7 @@
+@php
+    $isForgotEntry = ($initialMode ?? 'auth') === 'forgot';
+@endphp
+
 @if (session('status'))
     <div class="session-status">{{ session('status') }}</div>
 @endif
@@ -70,6 +74,10 @@
         font-size: 13px;
         cursor: pointer;
         padding: 2px 6px;
+    }
+    .wa-change-btn:disabled {
+        opacity: 0.55;
+        cursor: wait;
     }
     .wa-banner {
         display: flex;
@@ -156,14 +164,18 @@
 </style>
 
 <div id="unified-auth-app">
-    <div id="wa-step-indicator" class="wa-step-dots" style="display: none;">
+    <div id="wa-step-indicator" class="wa-step-dots" style="{{ $isForgotEntry ? 'display: flex;' : 'display: none;' }}">
         <div id="dot-1" class="wa-dot active"></div>
         <div id="dot-2" class="wa-dot"></div>
         <div id="dot-3" class="wa-dot"></div>
     </div>
 
-    <h2 id="wa-title" class="auth-card-title">Sign In or Register</h2>
-    <p id="wa-subtitle" class="auth-card-desc">Enter your 10-digit WhatsApp mobile number to continue</p>
+    <h2 id="wa-title" class="auth-card-title">
+        {{ $isForgotEntry ? 'Reset Your Password' : 'Sign In or Register' }}
+    </h2>
+    <p id="wa-subtitle" class="auth-card-desc">
+        {{ $isForgotEntry ? 'Enter your registered 10-digit WhatsApp mobile number to receive a reset OTP' : 'Enter your 10-digit WhatsApp mobile number to continue' }}
+    </p>
 
     <div id="wa-error" class="wa-error-box"></div>
 
@@ -189,7 +201,15 @@
             </div>
         </div>
 
-        <button type="submit" id="btn-check-mobile" class="btn-primary">Continue</button>
+        <button type="submit" id="btn-check-mobile" class="btn-primary">
+            {{ $isForgotEntry ? 'Send WhatsApp OTP' : 'Continue' }}
+        </button>
+
+        @if ($isForgotEntry)
+            <div class="auth-footer">
+                Remember your password? <a href="{{ route('login') }}">Sign In</a>
+            </div>
+        @endif
     </form>
 
     <!-- STEP 2A: EXISTING USER PASSWORD LOGIN -->
@@ -202,9 +222,15 @@
         <div class="form-group">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                 <label for="wa-login-password" style="margin-bottom: 0;">Password</label>
-                @if (Route::has('password.request'))
-                    <a class="auth-link" href="{{ route('password.request') }}" style="font-size: 13px;">Forgot Password?</a>
-                @endif
+                <button
+                    type="button"
+                    id="btn-forgot-pw"
+                    class="wa-change-btn"
+                    style="font-size: 13px; padding: 0;"
+                    onclick="handleStartForgotPassword()"
+                >
+                    Forgot Password?
+                </button>
             </div>
             <div class="wa-pw-wrap">
                 <input
@@ -227,7 +253,7 @@
         <button type="submit" id="btn-login-submit" class="btn-primary">Sign In</button>
     </form>
 
-    <!-- STEP 2B: NEW USER WHATSAPP OTP VERIFICATION -->
+    <!-- STEP 2B: WHATSAPP OTP VERIFICATION (NEW ACCOUNT OR PASSWORD RESET) -->
     <form id="step-otp-form" style="display: none;" onsubmit="return handleVerifyOtp(event)">
         <div class="wa-chip">
             <span id="otp-phone-display">+91</span>
@@ -238,7 +264,7 @@
             <span style="font-size: 18px; line-height: 1;">💬</span>
             <div>
                 <strong>Check your WhatsApp!</strong><br>
-                We sent a 6-digit verification code to your WhatsApp number.
+                <span id="otp-banner-desc">We sent a 6-digit verification code to your WhatsApp number.</span>
                 <div id="dev-otp-hint" style="display:none; margin-top:4px; font-weight:700;"></div>
             </div>
         </div>
@@ -274,7 +300,7 @@
         </div>
     </form>
 
-    <!-- STEP 3: COMPLETE PROFILE & AUTO-LOGIN -->
+    <!-- STEP 3A: COMPLETE NEW REGISTRATION PROFILE & AUTO-LOGIN -->
     <form id="step-profile-form" style="display: none;" onsubmit="return handleCompleteRegistration(event)">
         <div class="wa-chip wa-chip-verified">
             <span id="verified-phone-display">+91 • Verified ✓</span>
@@ -321,10 +347,38 @@
 
         <button type="submit" id="btn-register-submit" class="btn-primary">Complete &amp; Sign In</button>
     </form>
+
+    <!-- STEP 3B: SET NEW PASSWORD AFTER WHATSAPP OTP RESET -->
+    <form id="step-reset-password-form" style="display: none;" onsubmit="return handleResetPasswordSubmit(event)">
+        <div class="wa-chip wa-chip-verified">
+            <span id="reset-verified-phone-display">+91 • Verified ✓</span>
+            <span style="font-size: 12px; font-weight: 700;">WhatsApp Verified</span>
+        </div>
+
+        <div class="form-group">
+            <label for="wa-new-password">New Password</label>
+            <div class="wa-pw-wrap">
+                <input
+                    id="wa-new-password"
+                    type="password"
+                    placeholder="Minimum 8 characters"
+                    minlength="8"
+                    required
+                    autocomplete="new-password"
+                    style="padding-right: 64px;"
+                />
+                <button type="button" class="wa-pw-toggle" onclick="togglePw('wa-new-password', this)">SHOW</button>
+            </div>
+        </div>
+
+        <button type="submit" id="btn-reset-pw-submit" class="btn-primary">Update Password &amp; Sign In</button>
+    </form>
 </div>
 
 <script>
     const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    const isDirectForgotPage = {{ $isForgotEntry ? 'true' : 'false' }};
+    let otpFlowMode = isDirectForgotPage ? 'reset' : 'register';
     let activePhone = '';
     let verificationToken = '';
     let resendInterval = null;
@@ -377,12 +431,23 @@
         document.getElementById('step-password-form').style.display = step === 'password' ? 'block' : 'none';
         document.getElementById('step-otp-form').style.display = step === 'otp' ? 'block' : 'none';
         document.getElementById('step-profile-form').style.display = step === 'profile' ? 'block' : 'none';
+        document.getElementById('step-reset-password-form').style.display = step === 'reset-password' ? 'block' : 'none';
         showError('');
 
         if (step === 'mobile') {
-            dots.style.display = 'none';
-            title.textContent = 'Sign In or Register';
-            subtitle.textContent = 'Enter your 10-digit WhatsApp mobile number to continue';
+            otpFlowMode = isDirectForgotPage ? 'reset' : 'register';
+            if (isDirectForgotPage) {
+                dots.style.display = 'flex';
+                d1.className = 'wa-dot active';
+                d2.className = 'wa-dot';
+                d3.className = 'wa-dot';
+                title.textContent = 'Reset Your Password';
+                subtitle.textContent = 'Enter your registered 10-digit WhatsApp mobile number to receive a reset OTP';
+            } else {
+                dots.style.display = 'none';
+                title.textContent = 'Sign In or Register';
+                subtitle.textContent = 'Enter your 10-digit WhatsApp mobile number to continue';
+            }
             setTimeout(() => document.getElementById('wa-phone').focus(), 50);
         } else if (step === 'password') {
             dots.style.display = 'none';
@@ -395,8 +460,15 @@
             d1.className = 'wa-dot done';
             d2.className = 'wa-dot active';
             d3.className = 'wa-dot';
-            title.textContent = 'Verify WhatsApp OTP';
-            subtitle.textContent = 'New number detected — verify once to create your account';
+            if (otpFlowMode === 'reset') {
+                title.textContent = 'Reset Password via WhatsApp';
+                subtitle.textContent = 'Verify the 6-digit OTP sent to your WhatsApp to set a new password';
+                document.getElementById('otp-banner-desc').textContent = 'We sent a 6-digit password reset code to your WhatsApp.';
+            } else {
+                title.textContent = 'Verify WhatsApp OTP';
+                subtitle.textContent = 'New number detected — verify once to create your account';
+                document.getElementById('otp-banner-desc').textContent = 'We sent a 6-digit verification code to your WhatsApp number.';
+            }
             document.getElementById('otp-phone-display').textContent = formatDisplayPhone(activePhone);
             setTimeout(() => document.getElementById('wa-otp-code').focus(), 50);
         } else if (step === 'profile') {
@@ -408,6 +480,15 @@
             subtitle.textContent = 'Just a few details to finish setting up your workspace';
             document.getElementById('verified-phone-display').textContent = formatDisplayPhone(activePhone);
             setTimeout(() => document.getElementById('wa-reg-name').focus(), 50);
+        } else if (step === 'reset-password') {
+            dots.style.display = 'flex';
+            d1.className = 'wa-dot done';
+            d2.className = 'wa-dot done';
+            d3.className = 'wa-dot active';
+            title.textContent = 'Set New Password';
+            subtitle.textContent = 'Choose a strong password to secure your account and sign in';
+            document.getElementById('reset-verified-phone-display').textContent = formatDisplayPhone(activePhone);
+            setTimeout(() => document.getElementById('wa-new-password').focus(), 50);
         }
     }
 
@@ -416,6 +497,7 @@
         verificationToken = '';
         document.getElementById('wa-login-password').value = '';
         document.getElementById('wa-otp-code').value = '';
+        document.getElementById('wa-new-password').value = '';
         updateStepHeader('mobile');
     }
 
@@ -440,6 +522,16 @@
                 secSpan.textContent = remaining;
             }
         }, 1000);
+    }
+
+    function updateDevOtpBanner(data) {
+        const hint = document.getElementById('dev-otp-hint');
+        if (data && data.dev_otp) {
+            hint.textContent = 'Dev Mode OTP: ' + data.dev_otp;
+            hint.style.display = 'block';
+        } else {
+            hint.style.display = 'none';
+        }
     }
 
     async function postJson(url, payload) {
@@ -469,33 +561,66 @@
         }
 
         const btn = document.getElementById('btn-check-mobile');
+        const defaultLabel = isDirectForgotPage ? 'Send WhatsApp OTP' : 'Continue';
         btn.disabled = true;
-        btn.textContent = 'Checking...';
+        btn.textContent = isDirectForgotPage ? 'Sending OTP...' : 'Checking...';
 
         try {
-            const data = await postJson('{{ route('auth.mobile.check') }}', { phone: phoneInput });
-            activePhone = data.phone;
-
-            if (data.exists) {
-                updateStepHeader('password', data.first_name || '');
-            } else {
-                const hint = document.getElementById('dev-otp-hint');
-                if (data.dev_otp) {
-                    hint.textContent = 'Dev Mode OTP: ' + data.dev_otp;
-                    hint.style.display = 'block';
-                } else {
-                    hint.style.display = 'none';
-                }
+            if (isDirectForgotPage) {
+                otpFlowMode = 'reset';
+                const data = await postJson('{{ route('auth.mobile.forgot.send-otp') }}', {
+                    phone: phoneInput,
+                    resend: false,
+                });
+                activePhone = data.phone;
+                updateDevOtpBanner(data);
                 updateStepHeader('otp');
                 startResendCountdown(data.resend_in || 30);
+            } else {
+                const data = await postJson('{{ route('auth.mobile.check') }}', { phone: phoneInput });
+                activePhone = data.phone;
+
+                if (data.exists) {
+                    updateStepHeader('password', data.first_name || '');
+                } else {
+                    otpFlowMode = 'register';
+                    updateDevOtpBanner(data);
+                    updateStepHeader('otp');
+                    startResendCountdown(data.resend_in || 30);
+                }
             }
         } catch (err) {
             showError(err.message);
         } finally {
             btn.disabled = false;
-            btn.textContent = 'Continue';
+            btn.textContent = defaultLabel;
         }
         return false;
+    }
+
+    async function handleStartForgotPassword() {
+        if (!activePhone) return;
+        showError('');
+        const forgotBtn = document.getElementById('btn-forgot-pw');
+        forgotBtn.disabled = true;
+        forgotBtn.textContent = 'Sending OTP...';
+
+        try {
+            otpFlowMode = 'reset';
+            const data = await postJson('{{ route('auth.mobile.forgot.send-otp') }}', {
+                phone: activePhone,
+                resend: false,
+            });
+            document.getElementById('wa-otp-code').value = '';
+            updateDevOtpBanner(data);
+            updateStepHeader('otp');
+            startResendCountdown(data.resend_in || 30);
+        } catch (err) {
+            showError(err.message);
+        } finally {
+            forgotBtn.disabled = false;
+            forgotBtn.textContent = 'Forgot Password?';
+        }
     }
 
     async function handleMobileLogin(e) {
@@ -530,12 +655,15 @@
         resendBtn.textContent = 'Sending...';
 
         try {
-            const data = await postJson('{{ route('auth.mobile.send-otp') }}', { phone: activePhone });
-            const hint = document.getElementById('dev-otp-hint');
-            if (data.dev_otp) {
-                hint.textContent = 'Dev Mode OTP: ' + data.dev_otp;
-                hint.style.display = 'block';
-            }
+            const endpoint = otpFlowMode === 'reset'
+                ? '{{ route('auth.mobile.forgot.send-otp') }}'
+                : '{{ route('auth.mobile.send-otp') }}';
+            const payload = otpFlowMode === 'reset'
+                ? { phone: activePhone, resend: true }
+                : { phone: activePhone };
+
+            const data = await postJson(endpoint, payload);
+            updateDevOtpBanner(data);
             startResendCountdown(data.resend_in || 30);
         } catch (err) {
             showError(err.message);
@@ -565,7 +693,7 @@
             });
             verificationToken = data.verification_token;
             if (resendInterval) clearInterval(resendInterval);
-            updateStepHeader('profile');
+            updateStepHeader(otpFlowMode === 'reset' ? 'reset-password' : 'profile');
         } catch (err) {
             showError(err.message);
         } finally {
@@ -599,6 +727,30 @@
             showError(err.message);
             btn.disabled = false;
             btn.textContent = 'Complete & Sign In';
+        }
+        return false;
+    }
+
+    async function handleResetPasswordSubmit(e) {
+        e.preventDefault();
+        showError('');
+        const password = document.getElementById('wa-new-password').value;
+
+        const btn = document.getElementById('btn-reset-pw-submit');
+        btn.disabled = true;
+        btn.textContent = 'Updating Password...';
+
+        try {
+            const data = await postJson('{{ route('auth.mobile.forgot.reset') }}', {
+                phone: activePhone,
+                verification_token: verificationToken,
+                password: password,
+            });
+            window.location.href = data.redirect || '/dashboard';
+        } catch (err) {
+            showError(err.message);
+            btn.disabled = false;
+            btn.textContent = 'Update Password & Sign In';
         }
         return false;
     }
