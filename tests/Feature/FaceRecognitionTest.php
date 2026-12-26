@@ -241,4 +241,32 @@ class FaceRecognitionTest extends TestCase
         $this->assertNotNull($employee->photo);
         Storage::disk('public')->assertExists($employee->photo);
     }
+
+    public function test_free_user_can_create_more_than_two_employees_without_upgrade_limit()
+    {
+        $user = User::factory()->create(['max_employees' => 2]);
+        $fakeEmbedding = array_fill(0, 512, 0.25);
+
+        Http::fake([
+            '*/embeddings' => Http::response([
+                'embedding' => $fakeEmbedding,
+            ], 200),
+        ]);
+
+        $photoBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+        foreach (['EMP001', 'EMP002', 'EMP003'] as $index => $code) {
+            $response = $this->actingAs($user)
+                ->postJson('/api/employees', [
+                    'name' => 'Staff ' . ($index + 1),
+                    'code' => $code,
+                    'photo_base64' => $photoBase64,
+                ]);
+
+            $response->assertStatus(200);
+        }
+
+        $this->assertEquals(3, $user->employees()->count());
+        $this->assertEquals(999999, $user->fresh()->max_employees);
+    }
 }

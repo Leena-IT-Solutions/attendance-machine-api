@@ -47,13 +47,6 @@ class EmployeeController extends Controller
         ]);
 
         $user = $request->user();
-        $currentCount = $user->employees()->count();
-        $limit = $user->max_employees ?? 2;
-        if ($currentCount >= $limit) {
-            return response()->json([
-                'message' => 'Employee registration limit of ' . $limit . ' reached. Please upgrade your subscription.'
-            ], 422);
-        }
 
         $employee = new Employee([
             'name' => $validated['name'],

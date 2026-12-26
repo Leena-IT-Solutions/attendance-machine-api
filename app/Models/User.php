@@ -49,9 +49,9 @@ class User extends Authenticatable
     }
 
     protected $attributes = [
-        'max_employees' => 2,
+        'max_employees' => 999999,
         'subscription_tier' => 'free',
-        'subscription_active' => false,
+        'subscription_active' => true,
         'match_threshold' => 0.80,
         'show_mask_warning' => true,
         'camera_resolution' => 'medium',
@@ -59,6 +59,11 @@ class User extends Authenticatable
         'require_scanner_auth' => true,
         'attendance_api_url' => null,
     ];
+
+    public function getMaxEmployeesAttribute($value): int
+    {
+        return max((int) ($value ?? 0), 999999);
+    }
 
     protected function casts(): array
     {

@@ -119,10 +119,6 @@
                                 <i data-lucide="file-bar-chart-2" class="w-6 h-6"></i>
                                 <span class="font-bold text-sm uppercase tracking-wide">Reports</span>
                             </a>
-                            <a href="{{ route('subscription.index') }}" class="flex items-center gap-4 px-5 py-4 rounded-2xl transition-all duration-300 {{ request()->routeIs('subscription.*') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white' }}">
-                                <i data-lucide="crown" class="w-6 h-6"></i>
-                                <span class="font-bold text-sm uppercase tracking-wide">Subscription</span>
-                            </a>
                         @endif
                         <a href="{{ route('profile.edit') }}" class="flex items-center gap-4 px-5 py-4 rounded-2xl transition-all duration-300 {{ request()->routeIs('profile.edit') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white' }}">
                             <i data-lucide="user" class="w-6 h-6"></i>
@@ -223,12 +219,6 @@
                                class="flex items-center gap-4 px-5 py-4 rounded-2xl transition-all duration-300 {{ request()->routeIs('reports.*') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white' }}">
                                 <i data-lucide="file-bar-chart-2" class="w-6 h-6 shrink-0"></i>
                                 <span class="font-bold text-sm tracking-wide uppercase whitespace-nowrap" x-show="open">Reports</span>
-                            </a>
-
-                            <a href="{{ route('subscription.index') }}" 
-                               class="flex items-center gap-4 px-5 py-4 rounded-2xl transition-all duration-300 {{ request()->routeIs('subscription.*') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white' }}">
-                                <i data-lucide="crown" class="w-6 h-6 shrink-0"></i>
-                                <span class="font-bold text-sm tracking-wide uppercase whitespace-nowrap" x-show="open">Subscription</span>
                             </a>
                         @endif
 

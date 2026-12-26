@@ -25,7 +25,7 @@
                     </div>
                 </div>
                 <div class="mt-8 flex items-center gap-2 text-indigo-500">
-                    <span class="text-[10px] font-bold uppercase tracking-widest">Workspace capacity: {{ auth()->user()->max_employees }} employees</span>
+                    <span class="text-[10px] font-bold uppercase tracking-widest">Unlimited employee capacity</span>
                 </div>
             </div>
 
@@ -46,28 +46,28 @@
                 </div>
             </div>
 
-            <!-- Subscription Details Card -->
+            <!-- Workspace Access Card -->
             <div class="bg-slate-900 p-8 rounded-[2.5rem] shadow-2xl shadow-slate-200 flex flex-col justify-between overflow-hidden relative group text-white">
                 <div class="absolute -right-8 -top-8 w-32 h-32 bg-white/5 rounded-full blur-2xl group-hover:bg-white/10 transition-all duration-700"></div>
                 <div class="relative z-10 space-y-6">
                     <div>
-                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-4">Subscription Plan</p>
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-4">Workspace Access</p>
                         <div class="flex items-center gap-4">
                             <div class="w-12 h-12 bg-white/10 rounded-2xl flex items-center justify-center text-indigo-400">
-                                <i data-lucide="crown" class="w-6 h-6"></i>
+                                <i data-lucide="shield-check" class="w-6 h-6"></i>
                             </div>
                             <div>
-                                <p class="text-white font-black uppercase text-sm tracking-tight">{{ ucfirst(auth()->user()->subscription_tier) }} Plan</p>
+                                <p class="text-white font-black uppercase text-sm tracking-tight">Full Access</p>
                                 <p class="text-indigo-400 text-[10px] font-bold tracking-widest uppercase mt-0.5">
-                                    {{ auth()->user()->subscription_active ? 'Active' : 'Inactive' }}
+                                    Free &amp; Unlimited
                                 </p>
                             </div>
                         </div>
                     </div>
                     <div class="pt-4 border-t border-white/10 flex justify-between items-center">
-                        <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Expires: {{ auth()->user()->subscription_expires_at ? \Carbon\Carbon::parse(auth()->user()->subscription_expires_at)->format('M d, Y') : 'Lifetime' }}</span>
-                        <a href="{{ route('subscription.index') }}" class="bg-white/10 hover:bg-white/20 text-white font-bold text-[9px] uppercase tracking-wider py-2 px-3 rounded-lg transition-all duration-300">
-                            Upgrade
+                        <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Unlimited Staff &amp; Face Scans</span>
+                        <a href="{{ route('profile.edit') }}" class="bg-white/10 hover:bg-white/20 text-white font-bold text-[9px] uppercase tracking-wider py-2 px-3 rounded-lg transition-all duration-300">
+                            Settings
                         </a>
                     </div>
                 </div>

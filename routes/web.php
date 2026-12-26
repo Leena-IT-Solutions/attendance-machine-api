@@ -374,7 +374,7 @@ Route::middleware(['auth', 'user'])->prefix('user')->group(function () {
     })->name('reports.index');
 
     Route::get('/subscription', function () {
-        return view('subscription.index');
+        return redirect()->route('user.dashboard');
     })->name('subscription.index');
 });
 
