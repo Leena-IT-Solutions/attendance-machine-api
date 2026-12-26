@@ -19,6 +19,9 @@
 /storage/*.key
 /storage/pail
 /vendor
+/face-service/venv
+/face-service/.deepface
+__pycache__/
 _ide_helper.php
 Homestead.json
 Homestead.yaml
