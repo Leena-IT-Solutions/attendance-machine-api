@@ -170,10 +170,11 @@ class WhatsAppOtpService
     {
         return [
             'phone_number_id' => SystemSetting::getValue('whatsapp_phone_number_id', config('services.whatsapp.phone_number_id')),
+            'waba_id' => SystemSetting::getValue('whatsapp_waba_id', config('services.whatsapp.waba_id')),
             'access_token' => SystemSetting::getValue('whatsapp_access_token', config('services.whatsapp.access_token')),
             'api_version' => (string) SystemSetting::getValue('whatsapp_api_version', config('services.whatsapp.api_version', 'v21.0')),
             'otp_template_name' => SystemSetting::getValue('whatsapp_otp_template_name', config('services.whatsapp.otp_template_name')),
-            'otp_template_lang' => (string) SystemSetting::getValue('whatsapp_otp_template_lang', config('services.whatsapp.otp_template_lang', 'en_US')),
+            'otp_template_lang' => (string) SystemSetting::getValue('whatsapp_otp_template_lang', config('services.whatsapp.otp_template_lang', 'en')),
         ];
     }
 
@@ -263,8 +264,24 @@ class WhatsAppOtpService
                 return;
             }
 
-            // 2. Fallback: If template was created without a URL button component, retry body-only template
+            // 2. Fallback: If template language is 'en' vs 'en_US' mismatch (code 132001), auto-retry alternate English locale
             $errorCode = $response->json('error.code');
+            if ($errorCode === 132001 && in_array($templateLang, ['en', 'en_US'], true)) {
+                $altLang = $templateLang === 'en' ? 'en_US' : 'en';
+                $payloadAltLang = $payloadWithButton;
+                $payloadAltLang['template']['language']['code'] = $altLang;
+                $altResponse = Http::withToken($accessToken)
+                    ->timeout(15)
+                    ->post($endpoint, $payloadAltLang);
+
+                if ($altResponse->successful()) {
+                    return;
+                }
+                $response = $altResponse;
+                $errorCode = $response->json('error.code');
+            }
+
+            // 3. Fallback: If template was created without a URL button component, retry body-only template
             if (in_array($errorCode, [132000, 132012, 132015, 132016, 100], true)) {
                 $payloadBodyOnly = $payloadWithButton;
                 $payloadBodyOnly['template']['components'] = [

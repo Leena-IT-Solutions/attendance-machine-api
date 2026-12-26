@@ -29,11 +29,12 @@ class SaasSettingsController extends Controller
 
         return view('admin.settings', [
             'phoneNumberId' => $creds['phone_number_id'] ?? '',
+            'wabaId' => $creds['waba_id'] ?? '',
             'hasAccessToken' => $hasToken,
             'maskedToken' => $maskedToken,
             'apiVersion' => $creds['api_version'] ?: 'v21.0',
             'templateName' => $creds['otp_template_name'] ?? '',
-            'templateLang' => $creds['otp_template_lang'] ?: 'en_US',
+            'templateLang' => $creds['otp_template_lang'] ?: 'en',
             'isConfigured' => $isConfigured,
         ]);
     }
@@ -42,6 +43,7 @@ class SaasSettingsController extends Controller
     {
         $validated = $request->validate([
             'whatsapp_phone_number_id' => ['nullable', 'string', 'max:100'],
+            'whatsapp_waba_id' => ['nullable', 'string', 'max:100'],
             'whatsapp_access_token' => ['nullable', 'string', 'max:2048'],
             'whatsapp_api_version' => ['required', 'string', 'regex:/^v\d+\.\d+$/'],
             'whatsapp_otp_template_name' => ['nullable', 'string', 'max:120'],
@@ -54,6 +56,11 @@ class SaasSettingsController extends Controller
         SystemSetting::setValue(
             'whatsapp_phone_number_id',
             trim((string) ($validated['whatsapp_phone_number_id'] ?? ''))
+        );
+
+        SystemSetting::setValue(
+            'whatsapp_waba_id',
+            trim((string) ($validated['whatsapp_waba_id'] ?? ''))
         );
 
         SystemSetting::setValue(

@@ -48,10 +48,11 @@ return [
 
     'whatsapp' => [
         'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'waba_id' => env('WHATSAPP_WABA_ID'),
         'access_token' => env('WHATSAPP_ACCESS_TOKEN'),
         'api_version' => env('WHATSAPP_API_VERSION', 'v21.0'),
         'otp_template_name' => env('WHATSAPP_OTP_TEMPLATE_NAME'),
-        'otp_template_lang' => env('WHATSAPP_OTP_TEMPLATE_LANG', 'en_US'),
+        'otp_template_lang' => env('WHATSAPP_OTP_TEMPLATE_LANG', 'en'),
     ],
 
 ];

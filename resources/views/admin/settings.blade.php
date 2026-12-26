@@ -206,8 +206,14 @@
             grid-template-columns: 2fr 1fr;
             gap: 18px;
         }
+        .saas-row-equal {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+        }
         @media (max-width: 640px) {
-            .saas-row-2 {
+            .saas-row-2,
+            .saas-row-equal {
                 grid-template-columns: 1fr;
             }
         }
@@ -526,11 +532,11 @@
                         1. Graph API Endpoint
                     </div>
 
-                    <div class="saas-row-2">
+                    <div class="saas-row-equal">
                         <div class="saas-field">
                             <div class="saas-label-row">
                                 <label for="whatsapp_phone_number_id" class="saas-label">
-                                    Meta Phone Number ID <span style="color:#EF4444;">*</span>
+                                    WhatsApp Phone Number ID <span style="color:#EF4444;">*</span>
                                 </label>
                             </div>
                             <input
@@ -538,36 +544,55 @@
                                 name="whatsapp_phone_number_id"
                                 type="text"
                                 value="{{ old('whatsapp_phone_number_id', $phoneNumberId) }}"
-                                placeholder="e.g. 105938472910384"
+                                placeholder="e.g. 1235536072981098"
                                 class="saas-input"
                             />
                             @error('whatsapp_phone_number_id')
                                 <p class="saas-err">{{ $message }}</p>
                             @enderror
-                            <p class="saas-hint">From Meta Developer Portal &rarr; WhatsApp &rarr; API Setup.</p>
+                            <p class="saas-hint">Meta Developer Portal &rarr; WhatsApp &rarr; API Setup.</p>
                         </div>
 
                         <div class="saas-field">
                             <div class="saas-label-row">
-                                <label for="whatsapp_api_version" class="saas-label">Graph API Version</label>
+                                <label for="whatsapp_waba_id" class="saas-label">
+                                    WhatsApp Business Account ID (WABA ID)
+                                </label>
                             </div>
-                            <select id="whatsapp_api_version" name="whatsapp_api_version" class="saas-select">
-                                @foreach (['v22.0', 'v21.0', 'v20.0', 'v19.0'] as $ver)
-                                    <option value="{{ $ver }}" {{ old('whatsapp_api_version', $apiVersion) === $ver ? 'selected' : '' }}>
-                                        {{ $ver }}
-                                    </option>
-                                @endforeach
-                                @if (!in_array(old('whatsapp_api_version', $apiVersion), ['v22.0', 'v21.0', 'v20.0', 'v19.0']))
-                                    <option value="{{ old('whatsapp_api_version', $apiVersion) }}" selected>
-                                        {{ old('whatsapp_api_version', $apiVersion) }}
-                                    </option>
-                                @endif
-                            </select>
-                            @error('whatsapp_api_version')
+                            <input
+                                id="whatsapp_waba_id"
+                                name="whatsapp_waba_id"
+                                type="text"
+                                value="{{ old('whatsapp_waba_id', $wabaId ?? '') }}"
+                                placeholder="e.g. 2934433673575027"
+                                class="saas-input"
+                            />
+                            @error('whatsapp_waba_id')
                                 <p class="saas-err">{{ $message }}</p>
                             @enderror
-                            <p class="saas-hint">Recommended: <strong>v21.0</strong></p>
+                            <p class="saas-hint">Your Meta WABA identifier for template management.</p>
                         </div>
+                    </div>
+
+                    <div class="saas-field">
+                        <div class="saas-label-row">
+                            <label for="whatsapp_api_version" class="saas-label">Graph API Version</label>
+                        </div>
+                        <select id="whatsapp_api_version" name="whatsapp_api_version" class="saas-select">
+                            @foreach (['v22.0', 'v21.0', 'v20.0', 'v19.0'] as $ver)
+                                <option value="{{ $ver }}" {{ old('whatsapp_api_version', $apiVersion) === $ver ? 'selected' : '' }}>
+                                    {{ $ver }}
+                                </option>
+                            @endforeach
+                            @if (!in_array(old('whatsapp_api_version', $apiVersion), ['v22.0', 'v21.0', 'v20.0', 'v19.0']))
+                                <option value="{{ old('whatsapp_api_version', $apiVersion) }}" selected>
+                                    {{ old('whatsapp_api_version', $apiVersion) }}
+                                </option>
+                            @endif
+                        </select>
+                        @error('whatsapp_api_version')
+                            <p class="saas-err">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <!-- Permanent Access Token -->
@@ -655,7 +680,7 @@
                                 <label for="whatsapp_otp_template_lang" class="saas-label">Template Language</label>
                             </div>
                             <select id="whatsapp_otp_template_lang" name="whatsapp_otp_template_lang" class="saas-select">
-                                @foreach (['en_US' => 'English (en_US)', 'en' => 'English (en)', 'en_GB' => 'English UK (en_GB)', 'hi' => 'Hindi (hi)'] as $code => $label)
+                                @foreach (['en' => 'English (en)', 'en_US' => 'English US (en_US)', 'en_GB' => 'English UK (en_GB)', 'hi' => 'Hindi (hi)'] as $code => $label)
                                     <option value="{{ $code }}" {{ old('whatsapp_otp_template_lang', $templateLang) === $code ? 'selected' : '' }}>
                                         {{ $label }}
                                     </option>
