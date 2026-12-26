@@ -187,6 +187,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
     Route::get('/demo-requests', [\App\Http\Controllers\DemoRequestController::class, 'index'])->name('demo.requests.index');
     Route::delete('/demo-requests/{demoRequest}', [\App\Http\Controllers\DemoRequestController::class, 'destroy'])->name('demo.requests.destroy');
 
+    // SaaS Platform Settings (Meta WhatsApp Cloud API OTP, etc.)
+    Route::get('/settings', [\App\Http\Controllers\Admin\SaasSettingsController::class, 'index'])->name('admin.settings.index');
+    Route::patch('/settings/whatsapp', [\App\Http\Controllers\Admin\SaasSettingsController::class, 'updateWhatsApp'])->name('admin.settings.whatsapp.update');
+    Route::post('/settings/whatsapp/test', [\App\Http\Controllers\Admin\SaasSettingsController::class, 'testWhatsApp'])->name('admin.settings.whatsapp.test');
+
     Route::post('/prune-attendance', function () {
         $cutoffDate = \Carbon\Carbon::now()->subDays(95)->toDateString();
         $deleted = \App\Models\AttendanceRecord::where('scan_date', '<', $cutoffDate)->delete();

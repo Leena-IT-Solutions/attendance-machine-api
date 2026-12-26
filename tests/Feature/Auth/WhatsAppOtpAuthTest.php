@@ -145,4 +145,73 @@ class WhatsAppOtpAuthTest extends TestCase
         $complete->assertOk()->assertJson(['success' => true]);
         $this->assertAuthenticated();
     }
+
+    public function test_saas_admin_can_configure_encrypted_whatsapp_settings_and_send_test_otp(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $normalUser = User::factory()->create(['role' => 'user']);
+
+        // Non-admin cannot view SaaS Settings
+        $this->actingAs($normalUser)
+            ->get(route('admin.settings.index'))
+            ->assertRedirect(route('user.dashboard'));
+
+        // Admin views SaaS Settings
+        $this->actingAs($admin)
+            ->get(route('admin.settings.index'))
+            ->assertOk()
+            ->assertSee('Meta WhatsApp Cloud API');
+
+        // Admin saves Meta WhatsApp Cloud API settings
+        $this->actingAs($admin)
+            ->patch(route('admin.settings.whatsapp.update'), [
+                'whatsapp_phone_number_id' => '998877665544332',
+                'whatsapp_access_token' => 'EAAGSecretPermanentToken9876',
+                'whatsapp_api_version' => 'v21.0',
+                'whatsapp_otp_template_name' => 'saas_otp_auth',
+                'whatsapp_otp_template_lang' => 'en_US',
+            ])
+            ->assertRedirect(route('admin.settings.index'));
+
+        // Verify token is stored encrypted in DB (not plain text)
+        $rawRow = \App\Models\SystemSetting::where('key', 'whatsapp_access_token')->first();
+        $this->assertNotNull($rawRow);
+        $this->assertTrue($rawRow->is_encrypted);
+        $this->assertNotEquals('EAAGSecretPermanentToken9876', $rawRow->value);
+        $this->assertEquals('EAAGSecretPermanentToken9876', \App\Models\SystemSetting::getValue('whatsapp_access_token'));
+
+        // Updating template name without re-entering token preserves saved encrypted token
+        $this->actingAs($admin)
+            ->patch(route('admin.settings.whatsapp.update'), [
+                'whatsapp_phone_number_id' => '998877665544332',
+                'whatsapp_access_token' => '',
+                'whatsapp_api_version' => 'v21.0',
+                'whatsapp_otp_template_name' => 'updated_otp_template',
+                'whatsapp_otp_template_lang' => 'en_US',
+            ])
+            ->assertRedirect(route('admin.settings.index'));
+
+        $this->assertEquals('EAAGSecretPermanentToken9876', \App\Models\SystemSetting::getValue('whatsapp_access_token'));
+
+        // Live Test OTP uses DB-configured credentials
+        Http::fake([
+            'https://graph.facebook.com/v21.0/998877665544332/messages' => Http::response([
+                'messages' => [['id' => 'wamid.admin_test']],
+            ], 200),
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.settings.whatsapp.test'), [
+                'test_phone' => '9664588677',
+            ])
+            ->assertRedirect(route('admin.settings.index'))
+            ->assertSessionHas('test_success');
+
+        Http::assertSent(function ($request) {
+            return $request->url() === 'https://graph.facebook.com/v21.0/998877665544332/messages'
+                && $request->hasHeader('Authorization', 'Bearer EAAGSecretPermanentToken9876')
+                && ($request['template']['name'] ?? null) === 'updated_otp_template'
+                && ($request['to'] ?? null) === '919664588677';
+        });
+    }
 }

@@ -98,6 +98,10 @@
                                 <i data-lucide="inbox" class="w-6 h-6"></i>
                                 <span class="font-bold text-sm uppercase tracking-wide">Demo Requests</span>
                             </a>
+                            <a href="{{ route('admin.settings.index') }}" class="flex items-center gap-4 px-5 py-4 rounded-2xl transition-all duration-300 {{ request()->routeIs('admin.settings.*') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white' }}">
+                                <i data-lucide="settings-2" class="w-6 h-6"></i>
+                                <span class="font-bold text-sm uppercase tracking-wide">SaaS Settings</span>
+                            </a>
                         @else
                             <a href="{{ route('user.dashboard') }}" class="flex items-center gap-4 px-5 py-4 rounded-2xl transition-all duration-300 {{ request()->routeIs('user.dashboard') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white' }}">
                                 <i data-lucide="layout-dashboard" class="w-6 h-6"></i>
@@ -189,6 +193,12 @@
                                class="flex items-center gap-4 px-5 py-4 rounded-2xl transition-all duration-300 {{ request()->routeIs('demo.requests.*') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white' }}">
                                 <i data-lucide="inbox" class="w-6 h-6 shrink-0"></i>
                                 <span class="font-bold text-sm tracking-wide uppercase whitespace-nowrap" x-show="open">Demo Requests</span>
+                            </a>
+
+                            <a href="{{ route('admin.settings.index') }}" 
+                               class="flex items-center gap-4 px-5 py-4 rounded-2xl transition-all duration-300 {{ request()->routeIs('admin.settings.*') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white' }}">
+                                <i data-lucide="settings-2" class="w-6 h-6 shrink-0"></i>
+                                <span class="font-bold text-sm tracking-wide uppercase whitespace-nowrap" x-show="open">SaaS Settings</span>
                             </a>
                         @else
                             <a href="{{ route('user.dashboard') }}" 

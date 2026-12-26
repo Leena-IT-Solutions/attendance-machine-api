@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\Models\WhatsappOtp;
 use Illuminate\Support\Facades\Hash;
@@ -88,8 +89,9 @@ class WhatsAppOtpService
 
         $this->dispatchWhatsAppMessage('91' . $tenDigitMobile, $otp);
 
+        $creds = $this->resolveCredentials();
         $result = ['resend_in' => 30];
-        if (app()->environment(['local', 'testing']) && empty(config('services.whatsapp.access_token'))) {
+        if (app()->environment(['local', 'testing']) && empty($creds['access_token'])) {
             $result['dev_otp'] = $otp;
         }
 
@@ -159,27 +161,67 @@ class WhatsAppOtpService
     }
 
     /**
+     * Resolve Meta WhatsApp Cloud API settings from SaaS Admin Settings DB first,
+     * falling back to config/services.php (.env).
+     *
+     * @return array{phone_number_id: ?string, access_token: ?string, api_version: string, otp_template_name: ?string, otp_template_lang: string}
+     */
+    public function resolveCredentials(): array
+    {
+        return [
+            'phone_number_id' => SystemSetting::getValue('whatsapp_phone_number_id', config('services.whatsapp.phone_number_id')),
+            'access_token' => SystemSetting::getValue('whatsapp_access_token', config('services.whatsapp.access_token')),
+            'api_version' => (string) SystemSetting::getValue('whatsapp_api_version', config('services.whatsapp.api_version', 'v21.0')),
+            'otp_template_name' => SystemSetting::getValue('whatsapp_otp_template_name', config('services.whatsapp.otp_template_name')),
+            'otp_template_lang' => (string) SystemSetting::getValue('whatsapp_otp_template_lang', config('services.whatsapp.otp_template_lang', 'en_US')),
+        ];
+    }
+
+    /**
+     * Send a live test OTP directly to Meta WhatsApp Cloud API from the SaaS Admin Panel.
+     *
+     * @throws ValidationException
+     */
+    public function sendLiveTestMessage(string $rawIndianMobile): string
+    {
+        $tenDigits = $this->normalizeIndianMobile($rawIndianMobile);
+        $creds = $this->resolveCredentials();
+
+        if (empty($creds['phone_number_id']) || empty($creds['access_token'])) {
+            throw ValidationException::withMessages([
+                'test_phone' => ['Please save your Meta Phone Number ID and Access Token before sending a test message.'],
+            ]);
+        }
+
+        $testOtp = (string) random_int(100000, 999999);
+        $this->dispatchWhatsAppMessage('91' . $tenDigits, $testOtp, forceLive: true);
+
+        return $testOtp;
+    }
+
+    /**
      * Dispatch the OTP to Meta WhatsApp Cloud API (Graph API).
      *
      * @throws ValidationException
      */
-    protected function dispatchWhatsAppMessage(string $recipientWithCountryCode, string $otp): void
+    protected function dispatchWhatsAppMessage(string $recipientWithCountryCode, string $otp, bool $forceLive = false): void
     {
-        $phoneNumberId = config('services.whatsapp.phone_number_id');
-        $accessToken = config('services.whatsapp.access_token');
-        $apiVersion = config('services.whatsapp.api_version', 'v21.0');
-        $templateName = config('services.whatsapp.otp_template_name');
-        $templateLang = config('services.whatsapp.otp_template_lang', 'en_US');
+        $creds = $this->resolveCredentials();
+        $phoneNumberId = $creds['phone_number_id'];
+        $accessToken = $creds['access_token'];
+        $apiVersion = $creds['api_version'];
+        $templateName = $creds['otp_template_name'];
+        $templateLang = $creds['otp_template_lang'];
 
         if (empty($phoneNumberId) || empty($accessToken)) {
-            if (app()->environment(['local', 'testing'])) {
+            if (! $forceLive && app()->environment(['local', 'testing'])) {
                 Log::info("[WhatsApp OTP Dev Mode] Mobile: +{$recipientWithCountryCode} | OTP: {$otp}");
                 return;
             }
 
-            Log::error('Meta WhatsApp Cloud API credentials (WHATSAPP_PHONE_NUMBER_ID / WHATSAPP_ACCESS_TOKEN) are missing.');
+            Log::error('Meta WhatsApp Cloud API credentials are not configured in SaaS Admin Settings.');
             throw ValidationException::withMessages([
-                'phone' => ['WhatsApp OTP service is not configured yet. Please contact administrator.'],
+                'phone' => ['WhatsApp OTP service is not configured yet. Please configure it in SaaS Admin Settings.'],
             ]);
         }
 
@@ -266,6 +308,12 @@ class WhatsAppOtpService
 
         $metaError = $response->json('error.message') ?? $response->body();
         Log::error("Meta WhatsApp Cloud API error ({$response->status()}): {$metaError}");
+
+        if ($forceLive) {
+            throw ValidationException::withMessages([
+                'test_phone' => ["Meta API Error ({$response->status()}): {$metaError}"],
+            ]);
+        }
 
         throw ValidationException::withMessages([
             'phone' => ['Unable to send WhatsApp OTP right now. Please check your WhatsApp number and try again.'],
