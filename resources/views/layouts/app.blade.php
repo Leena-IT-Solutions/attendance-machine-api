@@ -308,12 +308,17 @@
         </style>
 
         <script>
-            document.addEventListener('alpine:init', () => {
-                lucide.createIcons();
-            });
+            function renderLucideIcons() {
+                if (window.lucide) {
+                    window.lucide.createIcons();
+                }
+            }
+            document.addEventListener('DOMContentLoaded', renderLucideIcons);
+            document.addEventListener('alpine:init', renderLucideIcons);
+            renderLucideIcons();
             // Ensure icons are created for dynamically shown elements
             window.addEventListener('click', () => {
-                setTimeout(() => lucide.createIcons(), 50);
+                setTimeout(renderLucideIcons, 50);
             });
         </script>
     </body>
