@@ -4,15 +4,126 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\WhatsAppOtpService;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\ValidationException;
-
-use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
+    public function checkMobile(Request $request, WhatsAppOtpService $otpService)
+    {
+        $request->validate([
+            'phone' => 'required|string',
+        ]);
+
+        $phone = $otpService->normalizeIndianMobile($request->input('phone'));
+        $user = $otpService->findUserByMobile($phone);
+
+        if ($user) {
+            $firstName = explode(' ', trim($user->name))[0] ?? '';
+            return response()->json([
+                'exists' => true,
+                'phone' => $phone,
+                'first_name' => $firstName,
+            ]);
+        }
+
+        $otpMeta = $otpService->sendOtp($phone, false);
+
+        return response()->json(array_merge([
+            'exists' => false,
+            'phone' => $phone,
+            'otp_sent' => true,
+        ], $otpMeta));
+    }
+
+    public function sendOtp(Request $request, WhatsAppOtpService $otpService)
+    {
+        $request->validate([
+            'phone' => 'required|string',
+        ]);
+
+        $phone = $otpService->normalizeIndianMobile($request->input('phone'));
+
+        if ($otpService->findUserByMobile($phone)) {
+            throw ValidationException::withMessages([
+                'phone' => ['An account already exists with this mobile number. Please sign in with your password.'],
+            ]);
+        }
+
+        $otpMeta = $otpService->sendOtp($phone, true);
+
+        return response()->json(array_merge([
+            'otp_sent' => true,
+            'phone' => $phone,
+        ], $otpMeta));
+    }
+
+    public function verifyOtp(Request $request, WhatsAppOtpService $otpService)
+    {
+        $request->validate([
+            'phone' => 'required|string',
+            'otp' => 'required|string|size:6',
+        ]);
+
+        $phone = $otpService->normalizeIndianMobile($request->input('phone'));
+        $verificationToken = $otpService->verifyOtp($phone, $request->input('otp'));
+
+        return response()->json([
+            'verified' => true,
+            'phone' => $phone,
+            'verification_token' => $verificationToken,
+        ]);
+    }
+
+    public function completeMobileRegistration(Request $request, WhatsAppOtpService $otpService)
+    {
+        $request->validate([
+            'phone' => 'required|string',
+            'verification_token' => 'required|string',
+            'name' => 'required|string|max:255',
+            'email' => 'required|string|lowercase|email|max:255|unique:users,email',
+            'password' => 'required|string|min:8',
+            'device_name' => 'required|string',
+        ]);
+
+        $phone = $otpService->normalizeIndianMobile($request->input('phone'));
+
+        if ($otpService->findUserByMobile($phone)) {
+            throw ValidationException::withMessages([
+                'phone' => ['This mobile number is already registered.'],
+            ]);
+        }
+
+        $otpService->consumeVerificationToken($phone, $request->input('verification_token'));
+
+        $role = 'user';
+        $adminEmails = ['sandeep198558@yahoo.com', 'leenaadam28@gmail.com'];
+        if (in_array(strtolower($request->email), $adminEmails, true)) {
+            $role = 'admin';
+        }
+
+        $user = User::create([
+            'name' => trim($request->name),
+            'email' => strtolower(trim($request->email)),
+            'phone' => $phone,
+            'password' => Hash::make($request->password),
+            'role' => $role,
+        ]);
+
+        event(new Registered($user));
+
+        $token = $user->createToken($request->device_name)->plainTextToken;
+
+        return response()->json([
+            'token' => $token,
+            'user' => $user,
+        ]);
+    }
+
     public function register(Request $request)
     {
         $request->validate([
@@ -60,7 +171,7 @@ class AuthController extends Controller
             : response()->json(['message' => __($status)], 422);
     }
 
-    public function login(Request $request)
+    public function login(Request $request, WhatsAppOtpService $otpService)
     {
         $request->validate([
             'email' => 'required|string',
@@ -68,13 +179,23 @@ class AuthController extends Controller
             'device_name' => 'required',
         ]);
 
-        $user = User::where('email', $request->email)
-                    ->orWhere('phone', $request->email)
-                    ->first();
+        $identifier = trim($request->email);
+        $user = null;
+
+        if (filter_var($identifier, FILTER_VALIDATE_EMAIL)) {
+            $user = User::where('email', strtolower($identifier))->first();
+        } else {
+            try {
+                $normalizedPhone = $otpService->normalizeIndianMobile($identifier);
+                $user = $otpService->findUserByMobile($normalizedPhone);
+            } catch (ValidationException) {
+                $user = User::where('phone', $identifier)->first();
+            }
+        }
 
         if (! $user || ! Hash::check($request->password, $user->password)) {
             throw ValidationException::withMessages([
-                'email' => ['The provided credentials are incorrect.'],
+                'email' => ['Incorrect password. Please try again.'],
             ]);
         }
 

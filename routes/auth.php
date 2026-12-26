@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
+use App\Http\Controllers\Auth\MobileAuthController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
@@ -21,6 +22,15 @@ Route::middleware('guest')->group(function () {
         ->name('login');
 
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
+
+    // Unified Mobile + WhatsApp OTP Web Auth routes
+    Route::prefix('auth/mobile')->group(function () {
+        Route::post('check', [MobileAuthController::class, 'checkMobile'])->middleware('throttle:15,1')->name('auth.mobile.check');
+        Route::post('send-otp', [MobileAuthController::class, 'sendOtp'])->middleware('throttle:6,1')->name('auth.mobile.send-otp');
+        Route::post('verify-otp', [MobileAuthController::class, 'verifyOtp'])->middleware('throttle:12,1')->name('auth.mobile.verify-otp');
+        Route::post('login', [MobileAuthController::class, 'loginWithMobile'])->middleware('throttle:10,1')->name('auth.mobile.login');
+        Route::post('register', [MobileAuthController::class, 'completeRegistration'])->middleware('throttle:10,1')->name('auth.mobile.register');
+    });
 
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
         ->name('password.request');

@@ -12,6 +12,14 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
 
+// Unified Mobile + WhatsApp OTP Auth routes
+Route::prefix('auth')->group(function () {
+    Route::post('/check-mobile', [AuthController::class, 'checkMobile'])->middleware('throttle:15,1');
+    Route::post('/send-otp', [AuthController::class, 'sendOtp'])->middleware('throttle:6,1');
+    Route::post('/verify-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:12,1');
+    Route::post('/complete-registration', [AuthController::class, 'completeMobileRegistration'])->middleware('throttle:10,1');
+});
+
 // Protected routes
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', [AuthController::class, 'me']);
